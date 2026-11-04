@@ -52,7 +52,7 @@ module mod_rdlim
   use mod_eddtra,      only: mlrmth, ce, cl, tau_mlr, tau_growing_hbl, &
                              tau_decaying_hbl, tau_growing_hml, &
                              tau_decaying_hml, lfmin, mstar, nstar, &
-                             wpup_min, mlbl_max_ratio
+                             wpup_min, mlbl_max_ratio, coeff_mle
   use mod_mxlayr,      only: rm0, rm5, mlrttp
   use mod_niw,         only: niwgf, niwbf, niwlf
   use mod_tidaldissip, only: tdfile
@@ -85,7 +85,7 @@ module mod_rdlim
                              h2d_dfl, h2d_eva, h2d_fice, h2d_fmltfz, h2d_hice, h2d_hmat,  &
                              h2d_hmltfz, h2d_hsnw, h2d_iage, h2d_idkedt, h2d_lamult,  &
                              h2d_lasl, h2d_lip, h2d_maxmld, h2d_mld, h2d_mlts,  &
-                             h2d_mltsmn, h2d_mltsmx, h2d_mltssq, h2d_mtkeus, h2d_mtkeni,  &
+                             h2d_mltsmn, h2d_mltsmx, h2d_mltssq, h2d_svbf, h2d_mtkeus, h2d_mtkeni,  &
                              h2d_mtkebf, h2d_mtkers, h2d_mtkepe, h2d_mtkeke, h2d_mty,  &
                              h2d_nsf, h2d_pbot, h2d_psrf, h2d_rfiflx, h2d_rnfflx,  &
                              h2d_salflx, h2d_salrlx, h2d_sbot, h2d_sealv, h2d_slvsq,  &
@@ -136,7 +136,7 @@ contains
          mdv2hi,mdv2lo,mdv4hi,mdv4lo,mdc2hi,mdc2lo, &
          vsc2hi,vsc2lo,vsc4hi,vsc4lo,cbar,cb,cwbdts,cwbdls, &
          mommth,pgfmth,bmcmth,advmth,cppm_compatibility,cppm_limiting, &
-         mlrmth,ce,cl,tau_mlr,tau_growing_hbl,tau_decaying_hbl, &
+         mlrmth,coeff_mle,ce,cl,tau_mlr,tau_growing_hbl,tau_decaying_hbl, &
          tau_growing_hml,tau_decaying_hml,lfmin,mstar,nstar,wpup_min, &
          mlbl_max_ratio,mlrttp,rm0,rm5,tdfile,niwgf,niwbf,niwlf, &
          swamth,jwtype,chlopt,ccfile,svfile, &
@@ -212,6 +212,7 @@ contains
       write (lp,*) 'CPPM_COMPATIBILITY ',trim(CPPM_COMPATIBILITY)
       write (lp,*) 'CPPM_LIMITING ',trim(CPPM_LIMITING)
       write (lp,*) 'MLRMTH ',trim(MLRMTH)
+      write (lp,*) 'COEFF_MLE',COEFF_MLE
       write (lp,*) 'CE',CE
       write (lp,*) 'CL',CL
       write (lp,*) 'TAU_MLR',TAU_MLR
@@ -305,6 +306,7 @@ contains
     call xcbcst(cppm_compatibility)
     call xcbcst(cppm_limiting)
     call xcbcst(mlrmth)
+    call xcbcst(coeff_mle)
     call xcbcst(ce)
     call xcbcst(cl)
     call xcbcst(tau_mlr)
@@ -499,6 +501,7 @@ contains
       write (lp,*) 'H2D_MLTSMN  ',H2D_MLTSMN(1:nphy)
       write (lp,*) 'H2D_MLTSMX  ',H2D_MLTSMX(1:nphy)
       write (lp,*) 'H2D_MLTSSQ  ',H2D_MLTSSQ(1:nphy)
+      write (lp,*) 'H2D_SVBF    ',H2D_SVBF(1:nphy)
       write (lp,*) 'H2D_MTKEUS  ',H2D_MTKEUS(1:nphy)
       write (lp,*) 'H2D_MTKENI  ',H2D_MTKENI(1:nphy)
       write (lp,*) 'H2D_MTKEBF  ',H2D_MTKEBF(1:nphy)
@@ -678,6 +681,7 @@ contains
     call xcbcst(H2D_MLTSMN)
     call xcbcst(H2D_MLTSMX)
     call xcbcst(H2D_MLTSSQ)
+    call xcbcst(H2D_SVBF)
     call xcbcst(H2D_MTKEUS)
     call xcbcst(H2D_MTKENI)
     call xcbcst(H2D_MTKEBF)

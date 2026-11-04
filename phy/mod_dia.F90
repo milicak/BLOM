@@ -56,6 +56,7 @@ module mod_dia
                            utflld, vtflld, usfltd, vsfltd, &
                            usflsm, vsflsm, usflld, vsflld
   use mod_cmnfld,    only: z, bfsql, dz, mlts
+  use mod_eddtra,    only: mle_svbf
   use mod_seaice,    only: ficem, hicem, hsnwm, uicem, vicem, iagem
   use mod_forcing,   only: swa, nsf, hmat, hmltfz, lip, sop, eva, rnf, rfi, &
                            fmltfz, sfl, ztx, mty, abswnd, &
@@ -199,7 +200,8 @@ module mod_dia
        H2D_DFL    ,H2D_EVA    ,H2D_FICE   ,H2D_FMLTFZ ,H2D_HICE   , &
        H2D_HMLTFZ ,H2D_HSNW   ,H2D_IAGE   ,H2D_IDKEDT ,H2D_LAMULT , H2D_HMAT, &
        H2D_LASL   ,H2D_LIP    ,H2D_MAXMLD ,H2D_MLD    ,H2D_MLTS   , &
-       H2D_MLTSMN ,H2D_MLTSMX ,H2D_MLTSSQ ,H2D_MTKEUS ,H2D_MTKENI , &
+       H2D_MLTSMN ,H2D_MLTSMX ,H2D_MLTSSQ ,H2D_SVBF   , &
+       H2D_MTKEUS ,H2D_MTKENI , &
        H2D_MTKEBF ,H2D_MTKERS ,H2D_MTKEPE ,H2D_MTKEKE ,H2D_MTY    , &
        H2D_NSF    ,H2D_PBOT   ,H2D_PSRF   ,H2D_RFIFLX ,H2D_RNFFLX , &
        H2D_SALFLX ,H2D_SALRLX ,H2D_SBOT   ,H2D_SEALV  ,H2D_SLVSQ  , &
@@ -237,7 +239,8 @@ module mod_dia
        ACC_EVA    ,ACC_FICE   ,ACC_FMLTFZ ,ACC_HICE   ,ACC_HMAT   , ACC_HMLTFZ , &
        ACC_HSNW   ,ACC_IAGE   ,ACC_IDKEDT ,ACC_LAMULT ,ACC_LASL   , &
        ACC_LIP    ,ACC_MAXMLD ,ACC_MLD    ,ACC_MLTS   ,ACC_MLTSMN , &
-       ACC_MLTSMX ,ACC_MLTSSQ ,ACC_MTKEUS ,ACC_MTKENI ,ACC_MTKEBF , &
+       ACC_MLTSMX ,ACC_MLTSSQ ,ACC_SVBF   ,ACC_MTKEUS ,ACC_MTKENI , &
+       ACC_MTKEBF , &
        ACC_MTKERS ,ACC_MTKEPE ,ACC_MTKEKE ,ACC_MTY    ,ACC_NSF    , &
        ACC_PBOT   ,ACC_PSRF   ,ACC_RFIFLX ,ACC_RNFFLX ,ACC_SALFLX , &
        ACC_SALRLX ,ACC_SBOT   ,ACC_SEALV  ,ACC_SLVSQ  ,ACC_SFL    , &
@@ -288,7 +291,8 @@ module mod_dia
        H2D_DFL    ,H2D_EVA    ,H2D_FICE   ,H2D_FMLTFZ ,H2D_HICE   , H2D_HMAT, &
        H2D_HMLTFZ ,H2D_HSNW   ,H2D_IAGE   ,H2D_IDKEDT ,H2D_LAMULT , &
        H2D_LASL   ,H2D_LIP    ,H2D_MAXMLD ,H2D_MLD    ,H2D_MLTS   , &
-       H2D_MLTSMN ,H2D_MLTSMX ,H2D_MLTSSQ ,H2D_MTKEUS ,H2D_MTKENI , &
+       H2D_MLTSMN ,H2D_MLTSMX ,H2D_MLTSSQ ,H2D_SVBF   , &
+       H2D_MTKEUS ,H2D_MTKENI , &
        H2D_MTKEBF ,H2D_MTKERS ,H2D_MTKEPE ,H2D_MTKEKE ,H2D_MTY    , &
        H2D_NSF    ,H2D_PBOT   ,H2D_PSRF   ,H2D_RFIFLX ,H2D_RNFFLX , &
        H2D_SALFLX ,H2D_SALRLX ,H2D_SBOT   ,H2D_SEALV  ,H2D_SLVSQ  , &
@@ -521,6 +525,7 @@ contains
       ACC_MLTSMN(n)   = H2D_MLTSMN(n)
       ACC_MLTSMX(n)   = H2D_MLTSMX(n)
       ACC_MLTSSQ(n)   = H2D_MLTSSQ(n)
+      ACC_SVBF(n)     = H2D_SVBF(n)
       ACC_MTKEUS(n)   = H2D_MTKEUS(n)
       ACC_MTKENI(n)   = H2D_MTKENI(n)
       ACC_MTKEBF(n)   = H2D_MTKEBF(n)
@@ -734,6 +739,8 @@ contains
       ACC_MLTSMX(n) = nphyh2d*min(1,ACC_MLTSMX(n))
       if (acc_mltssq(n) /= 0) nphyh2d = nphyh2d+1
       ACC_MLTSSQ(n) = nphyh2d*min(1,ACC_MLTSSQ(n))
+      if (acc_svbf(n) /= 0) nphyh2d = nphyh2d+1
+      ACC_SVBF(n) = nphyh2d*min(1,ACC_SVBF(n))
       if (acc_mtkeus(n) /= 0) nphyh2d = nphyh2d+1
       ACC_MTKEUS(n) = nphyh2d*min(1,ACC_MTKEUS(n))
       if (acc_mtkeni(n) /= 0) nphyh2d = nphyh2d+1
@@ -1490,6 +1497,10 @@ contains
 
     ! mixed layer thickness squared using "sigma-t" criterion [m^2]
     call sqh2d(ACC_MLTSSQ,mlts,'p')
+
+    ! mixed layer mean buoyancy flux of the submesoscale source in the vertical
+    ! mixing, applicable with coeff_mle > 0 [m^2/s^3]
+    call acch2d(ACC_SVBF,mle_svbf,dummy,0,'p')
 
     ! sea level height squared [m^2]
     call sqh2d(ACC_SLVSQ,z(1-nbdy,1-nbdy,1),'p')
@@ -2804,6 +2815,10 @@ contains
     call wrth2d(ACC_MLTSSQ(iogrp),H2D_MLTSSQ(iogrp),rnacc,0., &
          cmpflg,ip,'p','mltssq', &
          'Mixed layer thickness squared defined by sigma t',' ','m2')
+
+    call wrth2d(ACC_SVBF(iogrp),H2D_SVBF(iogrp),rnacc,0., &
+         cmpflg,ip,'p','svbf', &
+         'Mixed layer mean buoyancy flux of the submesoscale source',' ','m2 s-3')
 
     call wrth2d(ACC_T20D(iogrp),H2D_T20D(iogrp),rnacc,0., &
          cmpflg,ip,'p','t20d','20C isoterm depth',' ','m')
@@ -5549,6 +5564,7 @@ contains
     call inih2d(ACC_MLTSMN(iogrp),'p', spval)
     call inih2d(ACC_MLTSMX(iogrp),'p',-spval)
     call inih2d(ACC_MLTSSQ(iogrp),'p',0.)
+    call inih2d(ACC_SVBF(iogrp),'p',0.)
     call inih2d(ACC_T20D(iogrp),'p',0.)
     call inih2d(ACC_ALB(iogrp),'p',0.)
     call inih2d(ACC_SWA(iogrp),'p',0.)
@@ -6620,6 +6636,10 @@ contains
     call ncdefvar3d(H2D_MLTSSQ(iogrp),cmpflg,'p','mltssq', &
          'Maximum mixed layer thickness squared defined by sigma t',' ', &
          'm2',0)
+
+    call ncdefvar3d(H2D_SVBF(iogrp),cmpflg,'p','svbf', &
+         'Mixed layer mean buoyancy flux of the submesoscale source',' ', &
+         'm2 s-3',0)
 
     call ncdefvar3d(H2D_T20D(iogrp),cmpflg,'p','t20d', &
          '20C isoterm depth',' ','m',0)

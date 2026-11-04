@@ -62,7 +62,7 @@ module mod_restart
                                  acc_hice, acc_hmat, acc_hmltfz, acc_hsnw, acc_iage, &
                                  acc_idkedt, acc_lamult, acc_lasl, acc_lip, &
                                  acc_maxmld, acc_mld, acc_mlts, acc_mltsmn, &
-                                 acc_mltsmx, acc_mltssq, acc_mtkeus, &
+                                 acc_mltsmx, acc_mltssq, acc_svbf, acc_mtkeus, &
                                  acc_mtkeni, acc_mtkebf, acc_mtkers, &
                                  acc_mtkepe, acc_mtkeke, acc_mty, acc_nsf, &
                                  acc_pbot, acc_psrf, acc_rfiflx, acc_rnfflx, &
@@ -678,6 +678,9 @@ contains
             if (ACC_MLTSSQ(n) /= 0) &
                call defwrtfld('mltssq_phy'//c2, trim(c5p)//' time', &
                               phyh2d(1-nbdy,1-nbdy,ACC_MLTSSQ(n)), ip, defmode)
+            if (ACC_SVBF(n) /= 0) &
+               call defwrtfld('svbf_phy'//c2, trim(c5p)//' time', &
+                              phyh2d(1-nbdy,1-nbdy,ACC_SVBF(n)), ip, defmode)
             if (ACC_T20D(n) /= 0) &
                call defwrtfld('t20d_phy'//c2, trim(c5p)//' time', &
                               phyh2d(1-nbdy,1-nbdy,ACC_T20D(n)), ip, defmode)
@@ -2056,6 +2059,9 @@ contains
                if (ACC_MLTSSQ(n) /= 0) &
                   call readfld('mltssq_phy'//c2, l2_unitconv, &
                                phyh2d(1-nbdy,1-nbdy,ACC_MLTSSQ(n)), ip)
+               if (ACC_SVBF(n) /= 0) &
+                  call readfld('svbf_phy'//c2, no_unitconv, &
+                               phyh2d(1-nbdy,1-nbdy,ACC_SVBF(n)), ip)
                if (ACC_T20D(n) /= 0) &
                   call readfld('t20d_phy'//c2, l_unitconv, &
                                phyh2d(1-nbdy,1-nbdy,ACC_T20D(n)), ip)

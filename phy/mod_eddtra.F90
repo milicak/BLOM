@@ -41,6 +41,8 @@ module mod_eddtra
    use mod_difest,    only: OBLdepth
    use mod_utility,   only: util1
    use mod_checksum,  only: csdiag, chksum
+   use mod_tracers,   only: ntr, trc
+   use mod_ifdefs,    only: use_TRC
 
    implicit none
 
@@ -48,6 +50,24 @@ module mod_eddtra
 
    real(r8), dimension(1-nbdy:idm+nbdy,1-nbdy:jdm+nbdy) :: &
       hbl_tf, wpup_tf, hml_tf1, hml_tf, hml_tfbnd
+
+   ! Fields supporting coeff_mle > 0. The amplitudes mlevf_* are the upward
+   ! vertical skew flux of a tracer per unit structure function, that is
+   ! F(z) = mlevf_*(i,j)*mu(z). Temperature, salinity and tracer amplitudes have
+   ! units [K m s-1], [g kg-1 m s-1] and [tracer unit m s-1], respectively.
+   real(r8), dimension(1-nbdy:idm+nbdy,1-nbdy:jdm+nbdy) :: &
+      tml, &      ! Mixed layer mean temperature [K].
+      sml, &      ! Mixed layer mean salinity [g kg-1].
+      upsvfx, &   ! Limited x-component of eddy transport times face width,
+                  ! used only for the source in vertical mixing [m3 s-1].
+      upsvfy, &   ! Limited y-component of eddy transport times face width,
+                  ! used only for the source in vertical mixing [m3 s-1].
+      mlevf_t, &  ! Temperature flux amplitude.
+      mlevf_s, &  ! Salinity flux amplitude.
+      mle_svbf    ! Mixed layer mean buoyancy flux of the source in the vertical
+                  ! mixing [m2 s-3].
+   real(r8), allocatable, dimension(:,:,:) :: &
+      mlevf_trc   ! Tracer flux amplitudes.
 
    ! Options with default values, modifiable by namelist.
    character(len = 80) :: &
@@ -91,6 +111,10 @@ module mod_eddtra
                                        ! a frontal length scale of abont 1 m for
                                        ! a 100 m thick boundary layer and f =
                                        ! 1/(86400 s).
+      coeff_mle = 0._r8, &             ! Coefficient of the source in the
+                                       ! vertical mixing due to the submesoscale
+                                       ! transport, added to the unchanged
+                                       ! lateral transport [].
       mlbl_max_ratio = 3._r8           ! Maximum ratio between mixed and
                                        ! boundary layer depths, used to bound
                                        ! the mixed layer depth applied in the
@@ -99,6 +123,7 @@ module mod_eddtra
 
    ! Option derived from string option.
    integer :: mlrmth_opt
+   logical :: use_mle_vflux = .false.
 
    ! Parameters:
    integer, parameter :: &
@@ -107,10 +132,21 @@ module mod_eddtra
       mlrmth_fox08 = 1, & ! Fox-Kemper et al. (2008).
       mlrmth_bod23 = 2    ! Bodner et al. (2023).
 
+   real(r8), parameter :: &
+      c5_21_sf = 5._r8/21._r8, &         ! Structure function coefficient [].
+      dmudsig_max = 104._r8/21._r8, &    ! Maximum of |d(mu)/d(sigma)| [].
+      mu_mean = 44._r8/63._r8, &         ! Vertical mean of mu [].
+      ffac_vf = .0625_r8                 ! Maximum fraction of the lateral
+                                         ! tracer difference across a face that
+                                         ! the source in vertical mixing can
+                                         ! impose in a time step [].
+
    public :: inivar_eddtra, init_eddtra, eddtra, &
              mlrmth, ce, cl, tau_mlr, tau_growing_hbl, tau_decaying_hbl, &
              tau_growing_hml, tau_decaying_hml, lfmin, mstar, nstar, wpup_min, &
-             mlbl_max_ratio, hbl_tf, wpup_tf, hml_tf1, hml_tf
+             mlbl_max_ratio, hbl_tf, wpup_tf, hml_tf1, hml_tf, &
+             coeff_mle, use_mle_vflux, hml_tfbnd, &
+             mlevf_t, mlevf_s, mlevf_trc, mle_svbf, mle_layer_dmu
 
 contains
 
@@ -149,6 +185,146 @@ contains
       filtered = wf*filtered + (1._r8 - wf)*signal
 
    end subroutine rmeanfilt
+
+   subroutine mle_vertical_flux_amplitude(nn, upssmx, upssmy)
+   ! ---------------------------------------------------------------------------
+   ! Prepare the source in the vertical mixing due to the submesoscale transport.
+   ! This is added to the lateral transport, which is not modified here. With
+   ! the transport Upsilon and mixed layer mean tracer C, the upward flux is
+   !
+   !    F(z) = - mu(z)*(Upsilon_x*dC/dx + Upsilon_y*dC/dy)
+   !
+   ! Its divergence in a well-mixed layer equals the convergence of the lateral
+   ! tracer flux with the part due to mass convergence removed, which is what
+   ! a source must be when the layer thickness is held fixed. Here the amplitude
+   ! of F is computed at p-points as an area-weighted average of face
+   ! contributions.
+   !
+   ! Expects util1 (mixed layer mean potential density), tml and sml to be valid
+   ! at the wet points of the tile and util1 to have a valid halo.
+   ! ---------------------------------------------------------------------------
+
+      integer, intent(in) :: nn
+      real(r8), dimension(1-nbdy:idm+nbdy,1-nbdy:jdm+nbdy), intent(in) :: &
+         upssmx, upssmy
+
+      real(r8), dimension(1-nbdy:idm+nbdy,1-nbdy:jdm+nbdy) :: cml
+      real(r8) :: hmin, ulim, ulimfac, pml, dpmli, cmldp, bamp
+      integer :: i, j, k, l, kn, nt
+
+      if (use_TRC .and. .not. allocated(mlevf_trc)) then
+         allocate(mlevf_trc(1-nbdy:idm+nbdy,1-nbdy:jdm+nbdy,ntr))
+         mlevf_trc(:,:,:) = 0._r8
+      endif
+
+      ! Limit a copy of the transport at the faces, so that the bound on the
+      ! source, including its coefficient, applies identically to all tracers,
+      ! retaining the column conservation and the ratio between the fluxes.
+      ulimfac = ffac_vf/(coeff_mle*delt1*dmudsig_max)
+      !$omp parallel do private(l, i, hmin, ulim)
+      do j = 1, jj
+         do l = 1, isu(j)
+         do i = max(1, ifu(j,l)), min(ii, ilu(j,l))
+            hmin = min(hml_tfbnd(i-1,j), hml_tfbnd(i,j), &
+                       (p(i-1,j,kk+1) - p(i-1,j,1))/onem, &
+                       (p(i  ,j,kk+1) - p(i  ,j,1))/onem)
+            ulim = ulimfac*max(0._r8, hmin)/scuxi(i,j)
+            upsvfx(i,j) = sign(min(abs(upssmx(i,j)), ulim), upssmx(i,j)) &
+                          *scuy(i,j)
+         enddo
+         enddo
+         do l = 1, isv(j)
+         do i = max(1, ifv(j,l)), min(ii, ilv(j,l))
+            hmin = min(hml_tfbnd(i,j-1), hml_tfbnd(i,j), &
+                       (p(i,j-1,kk+1) - p(i,j-1,1))/onem, &
+                       (p(i,j  ,kk+1) - p(i,j  ,1))/onem)
+            ulim = ulimfac*max(0._r8, hmin)/scvyi(i,j)
+            upsvfy(i,j) = sign(min(abs(upssmy(i,j)), ulim), upssmy(i,j)) &
+                          *scvx(i,j)
+         enddo
+         enddo
+      enddo
+      !$omp end parallel do
+
+      call xctilr(upsvfx, 1, 1, 1, 1, halo_uv)
+      call xctilr(upsvfy, 1, 1, 1, 1, halo_vv)
+      call xctilr(tml, 1, 1, 1, 1, halo_ps)
+      call xctilr(sml, 1, 1, 1, 1, halo_ps)
+
+      ! Diagnosed mean buoyancy flux of the source, using the same density as the
+      ! transport.
+      call face_average(util1, mle_svbf)
+      !$omp parallel do private(l, i, bamp)
+      do j = 1, jj
+         do l = 1, isp(j)
+         do i = max(1, ifp(j,l)), min(ii, ilp(j,l))
+            bamp = max(0._r8, - grav*alpha0*mle_svbf(i,j))
+            mle_svbf(i,j) = coeff_mle*mu_mean*bamp
+         enddo
+         enddo
+      enddo
+      !$omp end parallel do
+
+      call face_average(tml, mlevf_t)
+      call face_average(sml, mlevf_s)
+
+      if (use_TRC) then
+         do nt = 1, ntr
+            cml(:,:) = 0._r8
+            !$omp parallel do private(l, i, pml, dpmli, cmldp, k, kn)
+            do j = 1, jj
+               do l = 1, isp(j)
+               do i = max(1, ifp(j,l)), min(ii, ilp(j,l))
+                  pml = min(p(i,j,1) + hml_tfbnd(i,j)*onem, p(i,j,kk+1))
+                  dpmli = 1._r8/(pml - p(i,j,1))
+                  cmldp = 0._r8
+                  do k = 1, kk
+                     kn = k + nn
+                     if (p(i,j,k+1) < pml) then
+                        cmldp = cmldp + trc(i,j,kn,nt)*dp(i,j,kn)
+                     else
+                        cmldp = cmldp + trc(i,j,kn,nt)*(pml - p(i,j,k))
+                        exit
+                     endif
+                  enddo
+                  cml(i,j) = cmldp*dpmli
+               enddo
+               enddo
+            enddo
+            !$omp end parallel do
+            call xctilr(cml, 1, 1, 1, 1, halo_ps)
+            call face_average(cml, mlevf_trc(1-nbdy,1-nbdy,nt))
+         enddo
+      endif
+
+   end subroutine mle_vertical_flux_amplitude
+
+   subroutine face_average(c, amp)
+   ! ---------------------------------------------------------------------------
+   ! Compute at p-points the area-weighted average of the face values of
+   ! - Upsilon*grad(c). The face transports vanish at land boundaries.
+   ! ---------------------------------------------------------------------------
+
+      real(r8), dimension(1-nbdy:idm+nbdy,1-nbdy:jdm+nbdy), intent(in) :: c
+      real(r8), dimension(1-nbdy:idm+nbdy,1-nbdy:jdm+nbdy), intent(inout) :: amp
+
+      integer :: i, j, l
+
+      !$omp parallel do private(l, i)
+      do j = 1, jj
+         do l = 1, isp(j)
+         do i = max(1, ifp(j,l)), min(ii, ilp(j,l))
+            amp(i,j) = - .5_r8*( upsvfx(i  ,j  )*(c(i  ,j  ) - c(i-1,j  )) &
+                               + upsvfx(i+1,j  )*(c(i+1,j  ) - c(i  ,j  )) &
+                               + upsvfy(i  ,j  )*(c(i  ,j  ) - c(i  ,j-1)) &
+                               + upsvfy(i  ,j+1)*(c(i  ,j+1) - c(i  ,j  ))) &
+                       /scp2(i,j)
+         enddo
+         enddo
+      enddo
+      !$omp end parallel do
+
+   end subroutine face_average
 
    subroutine eddtra_intdif_isopyc_bulkml(m, n, mm, nn, k1m, k1n)
    ! ---------------------------------------------------------------------------
@@ -1120,6 +1296,8 @@ contains
                   endif
                enddo
                util1(i,j) = sig0(tmldp*dpmli, smldp*dpmli)
+               tml(i,j) = tmldp*dpmli
+               sml(i,j) = smldp*dpmli
             enddo
             enddo
          enddo
@@ -1183,6 +1361,13 @@ contains
             enddo
             !$omp end parallel do
          endif
+
+         ! Derive the source in the vertical mixing, if requested. The transport
+         ! is not modified and is applied in the mass fluxes as usual.
+         if (use_mle_vflux) then
+            call mle_vertical_flux_amplitude(nn, upssmx, upssmy)
+         endif
+
       endif
 
       ! Compute top pressure at velocity points.
@@ -1742,6 +1927,50 @@ contains
    ! Public procedures.
    ! ---------------------------------------------------------------------------
 
+   pure subroutine mle_layer_dmu(nlev, dp_1d, hml, dmu)
+   ! ---------------------------------------------------------------------------
+   ! For each layer of a column, compute the structure function difference
+   ! mu(k+1) - mu(k) between the lower and upper interface, where
+   !
+   !    mu(sigma) = (1 - q)*(1 + 5/21*q),  q = (1 - 2*sigma)**2
+   !
+   ! with sigma the fractional pressure depth within the mixed layer, and mu = 0
+   ! at and below the mixed layer base. Since mu vanishes at both surface and
+   ! mixed layer base, the differences sum exactly to zero, and they vanish for
+   ! a layer of zero thickness.
+   ! ---------------------------------------------------------------------------
+
+      integer, intent(in) :: nlev
+      real(r8), intent(in) :: dp_1d(nlev), hml
+      real(r8), intent(out) :: dmu(nlev)
+
+      real(r8) :: dpml, ptop, sgm, q, mu_top, mu_bot
+      integer :: k
+
+      ptop = 0._r8
+      do k = 1, nlev
+         ptop = ptop + dp_1d(k)
+      enddo
+      dpml = min(hml*onem, ptop)
+
+      if (dpml <= 0._r8) then
+         dmu(:) = 0._r8
+         return
+      endif
+
+      ptop = 0._r8
+      mu_top = 0._r8
+      do k = 1, nlev
+         ptop = ptop + dp_1d(k)
+         sgm = min(1._r8, ptop/dpml)
+         q = (1._r8 - 2._r8*sgm)**2
+         mu_bot = (1._r8 - q)*(1._r8 + c5_21_sf*q)
+         dmu(k) = mu_bot - mu_top
+         mu_top = mu_bot
+      enddo
+
+   end subroutine mle_layer_dmu
+
    subroutine inivar_eddtra
    ! ---------------------------------------------------------------------------
    ! Initialize arrays.
@@ -1754,6 +1983,13 @@ contains
       hml_tf1(:,:) = spval
       hml_tf(:,:) = spval
       hml_tfbnd(:,:) = spval
+      tml(:,:) = 0._r8
+      sml(:,:) = 0._r8
+      upsvfx(:,:) = 0._r8
+      upsvfy(:,:) = 0._r8
+      mlevf_t(:,:) = 0._r8
+      mlevf_s(:,:) = 0._r8
+      mle_svbf(:,:) = 0._r8
 
       !$omp parallel do private(l, i)
       do j = 1, jj
@@ -1802,6 +2038,25 @@ contains
             call xcstop('(init_eddtra)')
                    stop '(init_eddtra)'
       end select
+
+      ! Resolve the source in the vertical mixing due to the submesoscale
+      ! transport.
+      if (coeff_mle < 0._r8) then
+         if (mnproc == 1) &
+            write (lp,'(a)') &
+               ' init_eddtra: coeff_mle must not be negative!'
+         call xcstop('(init_eddtra)')
+                stop '(init_eddtra)'
+      endif
+      if (coeff_mle > 0._r8 .and. vcoord_tag == vcoord_isopyc_bulkml) then
+         if (mnproc == 1) &
+            write (lp,'(a)') &
+               ' init_eddtra: coeff_mle > 0 is unsupported with vcoord = ''isopyc_bulkml''!'
+         call xcstop('(init_eddtra)')
+                stop '(init_eddtra)'
+      endif
+      ! Without a restratification method, there is no source to apply.
+      use_mle_vflux = coeff_mle > 0._r8 .and. mlrmth_opt /= mlrmth_none
 
    end subroutine init_eddtra
 
@@ -1911,6 +2166,10 @@ contains
          call chksum(wpup_tf, 1, halo_ps, 'wpup_tf')
          call chksum(hml_tf1, 1, halo_ps, 'hml_tf1')
          call chksum(hml_tf , 1, halo_ps, 'hml_tf' )
+         if (use_mle_vflux) then
+            call chksum(mlevf_t, 1, halo_ps, 'mlevf_t')
+            call chksum(mlevf_s, 1, halo_ps, 'mlevf_s')
+         endif
          call chksum(umfltd(1-nbdy, 1-nbdy, k1m), kk, halo_uv, 'umfltd')
          call chksum(vmfltd(1-nbdy, 1-nbdy, k1m), kk, halo_vv, 'vmfltd')
          call chksum(umflsm(1-nbdy, 1-nbdy, k1m), kk, halo_uv, 'umflsm')

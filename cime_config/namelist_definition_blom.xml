@@ -438,6 +438,16 @@
     <desc>Mixed layer restratification method</desc>
   </entry>
 
+  <entry id="coeff_mle">
+    <type>real</type>
+    <category>limits</category>
+    <group>limits</group>
+    <values>
+      <value>0.</value>
+    </values>
+    <desc>Coefficient of the source in the vertical mixing due to the submesoscale transport, added to the unchanged lateral transport (cntiso_hybrid only) []</desc>
+  </entry>
+
   <entry id="ce">
     <type>real</type>
     <category>limits</category>
@@ -2194,6 +2204,16 @@
       <value blom_output_size="spinup">0,0,0</value>
     </values>
     <desc>mixed layer thickness squared using "sigma-t" criterion [m2]</desc>
+  </entry>
+
+  <entry id="h2d_svbf">
+    <type>integer(3)</type>
+    <category>diaphy</category>
+    <group>diaphy</group>
+    <values>
+      <value>0,0,0</value>
+    </values>
+    <desc>mixed layer mean buoyancy flux of the submesoscale source in the vertical mixing, with coeff_mle > 0 [m2 s-3]</desc>
   </entry>
 
   <entry id="h2d_mtkeus">

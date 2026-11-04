@@ -47,6 +47,8 @@
 !                 'non_oscillatory' (a)
 ! MLRMTH   : Mixed layer restratification method. Valid methods: 'none',
 !            'fox08','bod23' (a)
+! COEFF_MLE: Coefficient of the source in the vertical mixing due to the
+!            submesoscale transport, added to the lateral transport () (f)
 ! CE       : Efficiency factor for the restratification by mixed layer
 !            eddies (Fox-Kemper et al., 2008) () (f)
 ! CL       : Scaling of the efficiency factor for the restratification
@@ -401,6 +403,8 @@
 !   MLTSMN   - minimum mixed layer thickness using "sigma-t" criterion [m]
 !   MLTSMX   - maximum mixed layer thickness using "sigma-t" criterion [m]
 !   MLTSSQ   - mixed layer thickness squared using "sigma-t" criterion [m2]
+!   SVBF     - mixed layer mean buoyancy flux of the submesoscale source in
+!              the vertical mixing, with COEFF_MLE > 0 [m2 s-3]
 !   MTKEUS   - mixed layer TKE tendency related to friction velocity [kg s-3]
 !   MTKENI   - mixed layer TKE tendency related to near inertial mot. [kg s-3]
 !   MTKEBF   - mixed layer TKE tendency related to buoyancy forcing [kg s-3]
@@ -536,6 +540,7 @@
   H2D_MLTSMN   = 0,   4
   H2D_MLTSMX   = 0,   4
   H2D_MLTSSQ   = 0,   4
+  H2D_SVBF     = 0,   4
   H2D_MTKEUS   = 0,   0
   H2D_MTKENI   = 0,   0
   H2D_MTKEBF   = 0,   0

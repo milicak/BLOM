@@ -24,7 +24,7 @@ module mod_ale_vdiff
 ! ------------------------------------------------------------------------------
 
   use mod_types,     only: r8
-  use mod_constants, only: grav, spcifh, alpha0, onem
+  use mod_constants, only: grav, spcifh, alpha0, rho0, onem
   use mod_time,      only: delt1
   use mod_xc
   use mod_eos,       only: sig
@@ -36,6 +36,8 @@ module mod_ale_vdiff
                            t_sw_nonloc, t_rs_nonloc, s_br_nonloc, s_rs_nonloc
   use mod_tracers,   only: ntr, trc, trflx ! TRC
   use mod_ifdefs,    only: use_TRC
+  use mod_eddtra,    only: coeff_mle, use_mle_vflux, hml_tfbnd, &
+                           mlevf_t, mlevf_s, mlevf_trc, mle_layer_dmu
 
   implicit none
   private
@@ -54,14 +56,22 @@ contains
     real(r8), dimension(kdm) :: dp_1d, temp_1d, saln_1d
     real(r8), dimension(kdm) :: nut_1d, nus_1d, nutrc_1d
     real(r8), dimension(2:kdm) :: fpbase, fp, gam
-    real(r8), dimension(kdm, ntr) :: trc_1d
-    real(r8) :: cpi, dtg, c, hfsw, hfns, hfrs, sfbr, sfnb, sfrs, bei, rhs
+    real(r8), dimension(kdm, ntr) :: trc_1d, src_trc
+    real(r8), dimension(kdm) :: dmu, src_t, src_s
+    real(r8) :: cpi, dtg, c, hfsw, hfns, hfrs, sfbr, sfnb, sfrs, bei, rhs, cmle
     integer :: i, j, k, l, kn, nt
     character(len = 2) cnt
 
     cpi = 1._r8/spcifh    ! Multiplicative inverse of specific heat capacity.
     dtg = delt1*grav
     c = grav*grav*delt1/(alpha0*alpha0)
+    cmle = coeff_mle*rho0*dtg
+
+    ! Sources due to the submesoscale transport. These remain zero unless
+    ! coeff_mle > 0.
+    src_t(:) = 0._r8
+    src_s(:) = 0._r8
+    if (use_TRC) src_trc(:,:) = 0._r8
 
     do j = 1, jj
       do l = 1, isp(j)
@@ -93,15 +103,34 @@ contains
           sfnb = salflx(i,j) - sfbr ! Non-brine.
           sfrs = salrlx(i,j)        ! Restoring.
 
+          ! Source due to the submesoscale transport, in addition to the lateral
+          ! transport applied in the advection. With the upward flux
+          ! F(k) = A*mu(k) at the interface above layer k, the source in the
+          ! budget of layer k is coeff_mle*g*rho0*dt*(F(k+1) - F(k)), in units of
+          ! tracer times pressure.
+          if (use_mle_vflux) then
+            call mle_layer_dmu(kk, dp_1d, hml_tfbnd(i,j), dmu)
+            do k = 1, kk
+              src_t(k) = cmle*mlevf_t(i,j)*dmu(k)
+              src_s(k) = cmle*mlevf_s(i,j)*dmu(k)
+              if (use_TRC) then
+                do nt = 1, ntr
+                  src_trc(k,nt) = cmle*mlevf_trc(i,j,nt)*dmu(k)
+                enddo
+              end if
+            enddo
+          end if
+
           ! Vertical diffusion equations are solved by backward integration
           ! forming a tridiagonal set of equations:
           !
           !   - fp(k)*U(k-1) + (dp(k) + fp(k) + fp(k+1))*U(k) - fp(k+1)*U(k+1)
-          !   = dp(k)*(u(k) + Q_nonloc(k))
+          !   = dp(k)*(u(k) + Q_nonloc(k)) + src(k)
           !
           ! Here u and U is the variable to be diffused at old and new
-          ! time-level, respectively, and Q_nonloc is the divergence of
-          ! non-local transport of surface flux.
+          ! time-level, respectively, Q_nonloc is the divergence of non-local
+          ! transport of surface flux and src is the source due to the
+          ! submesoscale transport.
 
           ! Diffusive interface fluxes, before multiplying with diffusivity.
           do k = 2, kk
@@ -116,7 +145,7 @@ contains
           rhs = dp_1d(1)*temp_1d(1) &
                - ( (1._r8 - t_ns_nonloc(i,j,2))*hfns &
                  + (1._r8 - t_sw_nonloc(i,j,2))*hfsw &
-                 + (1._r8 - t_rs_nonloc(i,j,2))*hfrs)*dtg*cpi
+                 + (1._r8 - t_rs_nonloc(i,j,2))*hfrs)*dtg*cpi + src_t(1)
           temp_1d(1) = rhs*bei
           do k = 2, kk - 1
             gam(k) = - fp(k)*bei
@@ -124,7 +153,8 @@ contains
             rhs = dp_1d(k)*temp_1d(k) &
                  - ( (t_ns_nonloc(i,j,k) - t_ns_nonloc(i,j,k+1))*hfns &
                    + (t_sw_nonloc(i,j,k) - t_sw_nonloc(i,j,k+1))*hfsw &
-                   + (t_rs_nonloc(i,j,k) - t_rs_nonloc(i,j,k+1))*hfrs)*dtg*cpi
+                   + (t_rs_nonloc(i,j,k) - t_rs_nonloc(i,j,k+1))*hfrs)*dtg*cpi &
+                 + src_t(k)
             temp_1d(k) = (rhs + fp(k)*temp_1d(k-1))*bei
           enddo
           gam(kk) = - fp(kk)*bei
@@ -132,7 +162,8 @@ contains
           rhs = dp_1d(kk)*temp_1d(kk) &
                - ( (t_ns_nonloc(i,j,kk) - t_ns_nonloc(i,j,kk+1))*hfns &
                  + (t_sw_nonloc(i,j,kk) - t_sw_nonloc(i,j,kk+1))*hfsw &
-                 + (t_rs_nonloc(i,j,kk) - t_rs_nonloc(i,j,kk+1))*hfrs)*dtg*cpi
+                 + (t_rs_nonloc(i,j,kk) - t_rs_nonloc(i,j,kk+1))*hfrs)*dtg*cpi &
+               + src_t(kk)
           temp_1d(kk) = (rhs + fp(kk)*temp_1d(kk-1))*bei
           do k = kk - 1, 1, - 1
             temp_1d(k) = temp_1d(k) - gam(k+1)*temp_1d(k+1)
@@ -146,7 +177,7 @@ contains
           rhs = dp_1d(1)*saln_1d(1) &
                - ( (1._r8 - s_nb_nonloc(i,j,2))*sfnb &
                  + (1._r8 - s_br_nonloc(i,j,2))*sfbr &
-                 + (1._r8 - s_rs_nonloc(i,j,2))*sfrs)*dtg
+                 + (1._r8 - s_rs_nonloc(i,j,2))*sfrs)*dtg + src_s(1)
           saln_1d(1) = rhs*bei
           do k = 2, kk - 1
             gam(k) = - fp(k)*bei
@@ -154,7 +185,8 @@ contains
             rhs = dp_1d(k)*saln_1d(k) &
                  - ( (s_nb_nonloc(i,j,k) - s_nb_nonloc(i,j,k+1))*sfnb &
                    + (s_br_nonloc(i,j,k) - s_br_nonloc(i,j,k+1))*sfbr &
-                   + (s_rs_nonloc(i,j,k) - s_rs_nonloc(i,j,k+1))*sfrs)*dtg
+                   + (s_rs_nonloc(i,j,k) - s_rs_nonloc(i,j,k+1))*sfrs)*dtg &
+                 + src_s(k)
             saln_1d(k) = (rhs + fp(k)*saln_1d(k-1))*bei
           enddo
           gam(kk) = - fp(kk)*bei
@@ -162,7 +194,8 @@ contains
           rhs = dp_1d(kk)*saln_1d(kk) &
                - ( (s_nb_nonloc(i,j,kk) - s_nb_nonloc(i,j,kk+1))*sfnb &
                  + (s_br_nonloc(i,j,kk) - s_br_nonloc(i,j,kk+1))*sfbr &
-                 + (s_rs_nonloc(i,j,kk) - s_rs_nonloc(i,j,kk+1))*sfrs)*dtg
+                 + (s_rs_nonloc(i,j,kk) - s_rs_nonloc(i,j,kk+1))*sfrs)*dtg &
+               + src_s(kk)
           saln_1d(kk) = (rhs + fp(kk)*saln_1d(kk-1))*bei
           do k = kk - 1, 1, - 1
             saln_1d(k) = saln_1d(k) - gam(k+1)*saln_1d(k+1)
@@ -176,7 +209,8 @@ contains
             bei = 1._r8/(dp_1d(1) + fp(2))
             do nt = 1, ntr
               rhs = dp_1d(1)*trc_1d(1,nt) &
-                   - (1._r8 - s_nb_nonloc(i,j,2))*trflx(nt,i,j)*dtg
+                   - (1._r8 - s_nb_nonloc(i,j,2))*trflx(nt,i,j)*dtg &
+                   + src_trc(1,nt)
               trc_1d(1,nt) = rhs*bei
             enddo
             do k = 2, kk - 1
@@ -185,7 +219,7 @@ contains
               do nt = 1, ntr
                 rhs = dp_1d(k)*trc_1d(k,nt) &
                      - (s_nb_nonloc(i,j,k) - s_nb_nonloc(i,j,k+1)) &
-                       *trflx(nt,i,j)*dtg
+                       *trflx(nt,i,j)*dtg + src_trc(k,nt)
                 trc_1d(k,nt) = (rhs + fp(k)*trc_1d(k-1,nt))*bei
               enddo
             enddo
@@ -194,7 +228,7 @@ contains
             do nt = 1, ntr
               rhs = dp_1d(kk)*trc_1d(kk,nt) &
                    - (s_nb_nonloc(i,j,kk) - s_nb_nonloc(i,j,kk+1)) &
-                     *trflx(nt,i,j)*dtg
+                     *trflx(nt,i,j)*dtg + src_trc(kk,nt)
               trc_1d(kk,nt) = (rhs + fp(kk)*trc_1d(kk-1,nt))*bei
             enddo
             do k = kk - 1, 1, - 1
