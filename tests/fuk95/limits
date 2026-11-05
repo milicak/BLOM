@@ -125,6 +125,15 @@
 !            1 for 64-bit offset and 2 for netcdf4/hdf5 format) (i)
 ! RSTCMP   : Compression flag for restart file (i)
 ! IOTYPE   : 0 = netcdf, 1 = pnetcdf
+!
+! Optional uniform and steady surface forcing, off when the group is absent.
+! The friction velocity is computed from the stress. The channel is walled at
+! the i ends and periodic along j, and tauy0 < 0 is down-front. For example:
+! &FUK95_FORCING
+!   SURFLX0 = 100.  : Surface heat loss, positive when cooling [W m-2]
+!   TAUX0   = 0.    : Surface stress in the i direction [N m-2]
+!   TAUY0   = -0.1  : Surface stress in the j direction [N m-2]
+! /
 &LIMITS
   NDAY1    = 0
   NDAY2    = 1

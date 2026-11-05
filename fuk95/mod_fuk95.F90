@@ -36,7 +36,8 @@ module mod_fuk95
                            nwp
   use mod_eos,       only: tofsig
   use mod_forcing,   only: surflx, surrlx, sswflx, salflx, brnflx, salrlx, &
-                           taux, tauy
+                           taux, tauy, ustar
+  use mod_config,    only: inst_suffix
   use mod_mxlayr,    only: mltmin
   use mod_seaice,    only: ficem
   use mod_state,     only: v, temp, saln, sigma, phi
@@ -230,14 +231,59 @@ contains
   end subroutine geoenv_fuk95
 
   subroutine inifrc_fuk95
+    ! ---------------------------------------------------------------------------
+    ! Set the surface forcing. It is uniform and steady, and zero unless the
+    ! optional namelist group FUK95_FORCING is present. The channel is walled at
+    ! the i ends and periodic along j, so tauy is along the channel and taux is
+    ! across it. With the initial front, tauy < 0 is down-front.
+    ! ---------------------------------------------------------------------------
 
-    integer :: i, j, l
+    real(r8) :: surflx0, taux0, tauy0, ustar0
+    character(len = 80) :: nml_fname
+    integer :: i, j, l, nfu, ios
+    logical :: fexist
+
+    namelist /fuk95_forcing/ surflx0, taux0, tauy0
+
+    surflx0 = 0._r8 ! Surface heat loss, positive when cooling [W m-2].
+    taux0   = 0._r8 ! Surface stress in the i direction [N m-2].
+    tauy0   = 0._r8 ! Surface stress in the j direction [N m-2].
+
+    if (mnproc == 1) then
+      nml_fname = 'ocn_in'//trim(inst_suffix)
+      inquire(file = nml_fname, exist = fexist)
+      if (.not. fexist) then
+        nml_fname = 'limits'//trim(inst_suffix)
+        inquire(file = nml_fname, exist = fexist)
+      endif
+      ios = -1
+      if (fexist) then
+        open (newunit = nfu, file = nml_fname, status = 'old', action = 'read')
+        read (unit = nfu, nml = fuk95_forcing, iostat = ios)
+        close (unit = nfu)
+      endif
+    endif
+    call xcbcst(ios)
+    if (ios > 0) then
+      if (mnproc == 1) &
+        write (lp,*) 'inifrc_fuk95: error reading namelist group FUK95_FORCING!'
+      call xcstop('(inifrc_fuk95)')
+      stop '(inifrc_fuk95)'
+    endif
+    call xcbcst(surflx0)
+    call xcbcst(taux0)
+    call xcbcst(tauy0)
+    ustar0 = sqrt(sqrt(taux0*taux0 + tauy0*tauy0)/rho0)
+    if (mnproc == 1) &
+      write (lp,*) 'inifrc_fuk95: surflx, taux, tauy, ustar = ', &
+                   surflx0, taux0, tauy0, ustar0
 
     !$omp parallel do private(l, i)
     do j = 1, jj
       do l = 1, isp(j)
         do i = max(1, ifp(j, l)), min(ii, ilp(j, l))
-          surflx(i, j) = 0._r8
+          surflx(i, j) = surflx0
+          ustar(i, j) = ustar0
           sswflx(i, j) = 0._r8
           salflx(i, j) = 0._r8
           brnflx(i, j) = 0._r8
@@ -248,12 +294,12 @@ contains
       enddo
       do l = 1, isu(j)
         do i = max(1, ifu(j, l)), min(ii, ilu(j, l))
-          taux(i, j) = 0._r8
+          taux(i, j) = taux0
         enddo
       enddo
       do l = 1, isv(j)
         do i = max(1, ifv(j, l)), min(ii, ilv(j, l))
-          tauy(i, j) = 0._r8
+          tauy(i, j) = tauy0
         enddo
       enddo
     enddo
