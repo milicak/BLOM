@@ -38,6 +38,7 @@ module mod_fuk95
   use mod_forcing,   only: surflx, surrlx, sswflx, salflx, brnflx, salrlx, &
                            taux, tauy
   use mod_mxlayr,    only: mltmin
+  use mod_seaice,    only: ficem
   use mod_state,     only: v, temp, saln, sigma, phi
 
   implicit none
@@ -242,6 +243,7 @@ contains
           brnflx(i, j) = 0._r8
           surrlx(i, j) = 0._r8
           salrlx(i, j) = 0._r8
+          ficem(i, j) = 0._r8
         enddo
       enddo
       do l = 1, isu(j)
