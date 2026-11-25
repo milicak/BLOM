@@ -26,6 +26,7 @@ module mod_inifrc
   use mod_ben02,     only: inifrc_ben02clim, inifrc_ben02syn
   use mod_noforcing, only: inifrc_noforcing
   use mod_fuk95,     only: inifrc_fuk95
+  use mod_mixed_layer_restrat_2d, only: inifrc_mixed_layer_restrat_2d
   use mod_channel,   only: inifrc_channel
 
   implicit none
@@ -51,6 +52,8 @@ contains
         call inifrc_noforcing
       case ('fuk95')
         call inifrc_fuk95
+      case ('mixed_layer_restrat_2d')
+        call inifrc_mixed_layer_restrat_2d
       case ('channel')
         call inifrc_channel
       case ('isomip1')

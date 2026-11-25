@@ -45,6 +45,7 @@ contains
       call read_tidaldissip
     else if (expcnf == 'channel') then
     else if (expcnf == 'fuk95') then
+    else if (expcnf == 'mixed_layer_restrat_2d') then
     else if (expcnf == 'single_column') then
     else if (expcnf == 'isomip1') then
     else if (expcnf == 'isomip2') then

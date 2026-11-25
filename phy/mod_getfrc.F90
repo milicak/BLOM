@@ -46,7 +46,7 @@ contains
         call getfrc_ben02syn
       case ('noforcing')
       case ('channel')
-      case ('fuk95')
+      case ('fuk95', 'mixed_layer_restrat_2d')
       case ('isomip1')
         ! call getfrc_isomip1
       case ('isomip2')

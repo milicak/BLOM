@@ -10,3 +10,4 @@
 
 subdir('single_column')
 subdir('fuk95')
+subdir('mixed_layer_restrat_2d')

@@ -5,7 +5,7 @@ option('grid', type: 'combo',
        choices: ['gx1v5', 'gx1v6', 'gx3v7', 'tnx0.25v1', 'tnx0.25v3',
                  'tnx0.25v4', 'tnx0.5v1', 'tnx1v1', 'tnx1v3', 'tnx1v4',
                  'tnx1.5v1', 'tnx2v1', 'MNP2', 'fuk95', 'single_column',
-                 'channel'],
+                 'channel', 'mixed_layer_restrat_2d'],
        description: 'Grid name', value: 'fuk95')
 option('vcoord', type: 'combo',
        choices: ['isopyc_bulkml', 'cntiso_hybrid'],

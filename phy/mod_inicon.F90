@@ -52,6 +52,7 @@ module mod_inicon
   use mod_temmin,    only: settemmin
   use mod_cesm,      only: inicon_cesm
   use mod_fuk95,     only: inicon_fuk95
+  use mod_mixed_layer_restrat_2d, only: inicon_mixed_layer_restrat_2d
   use mod_channel,   only: inicon_channel
   use mod_eos,       only: rho, sig, sofsig, delphi
   use mod_swtfrz,    only: swtfrz
@@ -948,6 +949,8 @@ contains
         call inicon_file
       case ('fuk95')
         call inicon_fuk95
+      case ('mixed_layer_restrat_2d')
+        call inicon_mixed_layer_restrat_2d
       case ('channel')
         call inicon_channel
       case ('isomip1')

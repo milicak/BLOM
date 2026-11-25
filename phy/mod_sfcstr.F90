@@ -45,7 +45,7 @@ contains
     case ('ben02clim', 'ben02syn', 'single_column')
       call sfcstr_ben02()
     case ('noforcing')
-    case ('fuk95')
+    case ('fuk95', 'mixed_layer_restrat_2d')
     case ('channel')
     case ('isomip1')
       ! call sfcstr_isomip1(m, n, mm, nn, k1m, k1n)

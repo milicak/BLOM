@@ -74,7 +74,8 @@ contains
       !$omp end parallel do
 
     else if (expcnf == 'ben02clim'.or.expcnf == 'ben02syn'.or. &
-             expcnf == 'fuk95'.or.expcnf == 'channel') then
+             expcnf == 'fuk95'.or.expcnf == 'channel'.or. &
+             expcnf == 'mixed_layer_restrat_2d') then
 
       ! Let temmin be the freezing temperature of a given potential
       ! density. This can be achieved by using potential density given

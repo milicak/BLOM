@@ -112,6 +112,27 @@ contains
 
   end function x_psi
 
+  pure real(r8) function wall_taper(i, width)
+    ! ---------------------------------------------------------------------------
+    ! Factor that rises from 0 at the channel walls to 1 at the distance width
+    ! from them. Grid points with index i share a position across the channel.
+    ! The walls are the faces between global indices 1, 2 and itdm - 1, itdm.
+    ! ---------------------------------------------------------------------------
+
+    integer, intent(in) :: i
+    real(r8), intent(in) :: width
+
+    real(r8) :: dist
+
+    dist = min(i + i0 - 1.5_r8, itdm - .5_r8 - (i + i0))*lambda/jtdm
+    if (dist >= width) then
+      wall_taper = 1._r8
+    else
+      wall_taper = sin(.5_r8*pi*dist/width)**2
+    endif
+
+  end function wall_taper
+
   ! ---------------------------------------------------------------------------
   ! Public procedures.
   ! ---------------------------------------------------------------------------
@@ -232,22 +253,24 @@ contains
 
   subroutine inifrc_fuk95
     ! ---------------------------------------------------------------------------
-    ! Set the surface forcing. It is uniform and steady, and zero unless the
-    ! optional namelist group FUK95_FORCING is present. The channel is walled at
-    ! the i ends and periodic along j, so tauy is along the channel and taux is
-    ! across it. With the initial front, tauy < 0 is down-front.
+    ! Set the surface forcing. It is steady, and zero unless the optional namelist
+    ! group FUK95_FORCING is present. The channel is walled at the i ends and
+    ! periodic along j, so tauy is along the channel and taux is across it. With
+    ! the initial front, tauy < 0 is down-front. The along-channel stress goes
+    ! smoothly to zero at the walls over the distance wtaper.
     ! ---------------------------------------------------------------------------
 
-    real(r8) :: surflx0, taux0, tauy0, ustar0
+    real(r8) :: surflx0, taux0, tauy0, wtaper, tauyp
     character(len = 80) :: nml_fname
     integer :: i, j, l, nfu, ios
     logical :: fexist
 
-    namelist /fuk95_forcing/ surflx0, taux0, tauy0
+    namelist /fuk95_forcing/ surflx0, taux0, tauy0, wtaper
 
     surflx0 = 0._r8 ! Surface heat loss, positive when cooling [W m-2].
     taux0   = 0._r8 ! Surface stress in the i direction [N m-2].
-    tauy0   = 0._r8 ! Surface stress in the j direction [N m-2].
+    tauy0   = 0._r8 ! Surface stress in the j direction away from walls [N m-2].
+    wtaper  = 2.e4_r8 ! Width of the taper of tauy at the walls, 0 for none [m].
 
     if (mnproc == 1) then
       nml_fname = 'ocn_in'//trim(inst_suffix)
@@ -273,17 +296,18 @@ contains
     call xcbcst(surflx0)
     call xcbcst(taux0)
     call xcbcst(tauy0)
-    ustar0 = sqrt(sqrt(taux0*taux0 + tauy0*tauy0)/rho0)
+    call xcbcst(wtaper)
     if (mnproc == 1) &
-      write (lp,*) 'inifrc_fuk95: surflx, taux, tauy, ustar = ', &
-                   surflx0, taux0, tauy0, ustar0
+      write (lp,*) 'inifrc_fuk95: surflx, taux, tauy, wtaper = ', &
+                   surflx0, taux0, tauy0, wtaper
 
-    !$omp parallel do private(l, i)
+    !$omp parallel do private(l, i, tauyp)
     do j = 1, jj
       do l = 1, isp(j)
         do i = max(1, ifp(j, l)), min(ii, ilp(j, l))
           surflx(i, j) = surflx0
-          ustar(i, j) = ustar0
+          tauyp = tauy0*wall_taper(i, wtaper)
+          ustar(i, j) = sqrt(sqrt(taux0*taux0 + tauyp*tauyp)/rho0)
           sswflx(i, j) = 0._r8
           salflx(i, j) = 0._r8
           brnflx(i, j) = 0._r8
@@ -299,7 +323,7 @@ contains
       enddo
       do l = 1, isv(j)
         do i = max(1, ifv(j, l)), min(ii, ilv(j, l))
-          tauy(i, j) = tauy0
+          tauy(i, j) = tauy0*wall_taper(i, wtaper)
         enddo
       enddo
     enddo

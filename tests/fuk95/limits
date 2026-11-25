@@ -47,8 +47,10 @@
 !                 'non_oscillatory' (a)
 ! MLRMTH   : Mixed layer restratification method. Valid methods: 'none',
 !            'fox08','bod23' (a)
-! COEFF_MLE: Coefficient of the source in the vertical mixing due to the
-!            submesoscale transport, added to the lateral transport () (f)
+! COEFF_MLE: Coefficient of the submesoscale buoyancy flux given to KPP. If
+!            positive, the submesoscale transport is linear in depth in the
+!            boundary layer, and the remainder of the submesoscale buoyancy
+!            flux enters KPP as a stabilizing surface buoyancy flux () (f)
 ! CE       : Efficiency factor for the restratification by mixed layer
 !            eddies (Fox-Kemper et al., 2008) () (f)
 ! CL       : Scaling of the efficiency factor for the restratification
@@ -126,13 +128,15 @@
 ! RSTCMP   : Compression flag for restart file (i)
 ! IOTYPE   : 0 = netcdf, 1 = pnetcdf
 !
-! Optional uniform and steady surface forcing, off when the group is absent.
-! The friction velocity is computed from the stress. The channel is walled at
-! the i ends and periodic along j, and tauy0 < 0 is down-front. For example:
+! Optional steady surface forcing, off when the group is absent. The friction
+! velocity is computed from the stress. The channel is walled at the i ends and
+! periodic along j, and tauy0 < 0 is down-front. For example:
 ! &FUK95_FORCING
 !   SURFLX0 = 100.  : Surface heat loss, positive when cooling [W m-2]
 !   TAUX0   = 0.    : Surface stress in the i direction [N m-2]
-!   TAUY0   = -0.1  : Surface stress in the j direction [N m-2]
+!   TAUY0   = -0.1  : Surface stress in the j direction away from walls [N m-2]
+!   WTAPER  = 2.e4  : Width of the taper of TAUY0 to zero at the walls, 0 for
+!                     none, default 2.e4 [m]
 ! /
 &LIMITS
   NDAY1    = 0
@@ -412,8 +416,8 @@
 !   MLTSMN   - minimum mixed layer thickness using "sigma-t" criterion [m]
 !   MLTSMX   - maximum mixed layer thickness using "sigma-t" criterion [m]
 !   MLTSSQ   - mixed layer thickness squared using "sigma-t" criterion [m2]
-!   SVBF     - mixed layer mean buoyancy flux of the submesoscale source in
-!              the vertical mixing, with COEFF_MLE > 0 [m2 s-3]
+!   SVBF     - mixed layer mean submesoscale buoyancy flux given to KPP,
+!              with COEFF_MLE > 0 [m2 s-3]
 !   MTKEUS   - mixed layer TKE tendency related to friction velocity [kg s-3]
 !   MTKENI   - mixed layer TKE tendency related to near inertial mot. [kg s-3]
 !   MTKEBF   - mixed layer TKE tendency related to buoyancy forcing [kg s-3]

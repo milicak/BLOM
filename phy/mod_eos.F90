@@ -135,7 +135,8 @@ contains
             btf = -1.8_r8
             ctf =  0._r8
          case ('ben02clim', 'ben02syn', 'noforcing', &
-               'fuk95', 'single_column', 'channel')
+               'fuk95', 'single_column', 'channel', &
+               'mixed_layer_restrat_2d')
             atf = -0.0547_r8
             btf =  0._r8
             ctf =  0._r8

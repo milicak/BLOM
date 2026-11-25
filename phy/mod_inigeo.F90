@@ -23,6 +23,7 @@ module mod_inigeo
   use dimensions,           only: nreg
   use mod_config,           only: expcnf
   use mod_fuk95,            only: geoenv_fuk95
+  use mod_mixed_layer_restrat_2d, only: geoenv_mixed_layer_restrat_2d
   use mod_channel,          only: geoenv_channel
   use mod_single_column,    only: geoenv_single_column
   use mod_geoenv,           only: geoenv_file, geoenv_test
@@ -84,6 +85,8 @@ contains
         call geoenv_file
       case ('fuk95')
         call geoenv_fuk95
+      case ('mixed_layer_restrat_2d')
+        call geoenv_mixed_layer_restrat_2d
       case ('channel')
         call geoenv_channel
       case ('single_column')

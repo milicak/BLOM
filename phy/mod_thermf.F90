@@ -48,7 +48,7 @@ contains
       case ('noforcing')
       case ('channel')
         call thermf_channel(m,n,mm,nn,k1m,k1n)
-      case ('fuk95')
+      case ('fuk95', 'mixed_layer_restrat_2d')
       case ('isomip1')
         ! call thermf_isomip1(m,n,mm,nn,k1m,k1n)
       case ('isomip2')

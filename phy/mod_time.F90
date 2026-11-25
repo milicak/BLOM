@@ -99,7 +99,7 @@ contains
             calendar = 'standard'
          case ('noforcing')
             calendar = '360_day'
-         case ('fuk95')
+         case ('fuk95', 'mixed_layer_restrat_2d')
             calendar = '360_day'
          case ('channel')
             calendar = '360_day'
