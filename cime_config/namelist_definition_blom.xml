@@ -445,7 +445,7 @@
     <values>
       <value>0.</value>
     </values>
-    <desc>Coefficient of the source in the vertical mixing due to the submesoscale transport, added to the unchanged lateral transport (cntiso_hybrid only) []</desc>
+    <desc>Coefficient of the submesoscale buoyancy flux given to KPP. If positive, the submesoscale transport is linear in depth in the boundary layer, and the remainder of the submesoscale buoyancy flux enters KPP as a stabilizing surface buoyancy flux (cntiso_hybrid only) []</desc>
   </entry>
 
   <entry id="ce">
@@ -2213,7 +2213,7 @@
     <values>
       <value>0,0,0</value>
     </values>
-    <desc>mixed layer mean buoyancy flux of the submesoscale source in the vertical mixing, with coeff_mle > 0 [m2 s-3]</desc>
+    <desc>mixed layer mean submesoscale buoyancy flux given to KPP, with coeff_mle > 0 [m2 s-3]</desc>
   </entry>
 
   <entry id="h2d_mtkeus">

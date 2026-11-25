@@ -48,7 +48,7 @@ module mod_dia
   use mod_tmsmt,     only: dpold
   use mod_mxlayr,    only: mtkeus, mtkeni, mtkebf, mtkers, mtkepe, &
                            mtkeke, pbrnda
-  use mod_difest,    only: OBLdepth
+  use mod_difest,    only: OBLdepth, mle_svbf
   use mod_diffusion, only: difint, difiso, difdia, &
                            Kvisc_m, Kdiff_t, Kdiff_s, &
                            umfltd, vmfltd, umflsm, vmflsm, &
@@ -56,7 +56,6 @@ module mod_dia
                            utflld, vtflld, usfltd, vsfltd, &
                            usflsm, vsflsm, usflld, vsflld
   use mod_cmnfld,    only: z, bfsql, dz, mlts
-  use mod_eddtra,    only: mle_svbf
   use mod_seaice,    only: ficem, hicem, hsnwm, uicem, vicem, iagem
   use mod_forcing,   only: swa, nsf, hmat, hmltfz, lip, sop, eva, rnf, rfi, &
                            fmltfz, sfl, ztx, mty, abswnd, &
@@ -1498,8 +1497,8 @@ contains
     ! mixed layer thickness squared using "sigma-t" criterion [m^2]
     call sqh2d(ACC_MLTSSQ,mlts,'p')
 
-    ! mixed layer mean buoyancy flux of the submesoscale source in the vertical
-    ! mixing, applicable with coeff_mle > 0 [m^2/s^3]
+    ! mixed layer mean of the submesoscale buoyancy flux given to KPP,
+    ! applicable with coeff_mle > 0 [m^2/s^3]
     call acch2d(ACC_SVBF,mle_svbf,dummy,0,'p')
 
     ! sea level height squared [m^2]
@@ -2818,7 +2817,7 @@ contains
 
     call wrth2d(ACC_SVBF(iogrp),H2D_SVBF(iogrp),rnacc,0., &
          cmpflg,ip,'p','svbf', &
-         'Mixed layer mean buoyancy flux of the submesoscale source',' ','m2 s-3')
+         'Mixed layer mean submesoscale buoyancy flux given to KPP',' ','m2 s-3')
 
     call wrth2d(ACC_T20D(iogrp),H2D_T20D(iogrp),rnacc,0., &
          cmpflg,ip,'p','t20d','20C isoterm depth',' ','m')
@@ -6638,7 +6637,7 @@ contains
          'm2',0)
 
     call ncdefvar3d(H2D_SVBF(iogrp),cmpflg,'p','svbf', &
-         'Mixed layer mean buoyancy flux of the submesoscale source',' ', &
+         'Mixed layer mean submesoscale buoyancy flux given to KPP',' ', &
          'm2 s-3',0)
 
     call ncdefvar3d(H2D_T20D(iogrp),cmpflg,'p','t20d', &

@@ -97,6 +97,18 @@ module mod_difest
        OBLdepth
   real, dimension(1-nbdy:idm+nbdy,1-nbdy:jdm+nbdy) :: &
        hOBL
+
+  ! Submesoscale buoyancy flux given to KPP (coeff_mle > 0 in mod_eddtra). The
+  ! upward submesoscale buoyancy flux is mle_ab*mu(sigma), sigma = depth/mle_hml.
+  ! The part mu - mu_hat, with mu_hat linear in depth in the boundary layer of
+  ! thickness mle_hbl, enters KPP as a stabilizing surface buoyancy flux.
+  logical :: use_mle_kpp = .false.
+  real, dimension(1-nbdy:idm+nbdy,1-nbdy:jdm+nbdy) :: &
+       mle_ab, &   ! Amplitude, coeff_mle times A_b [m2 s-3].
+       mle_hml, &  ! Mixed layer thickness [m].
+       mle_hbl, &  ! Boundary layer thickness [m].
+       mle_svbf    ! Mixed layer mean of the submesoscale buoyancy flux given
+                   ! to KPP [m2 s-3].
   integer, dimension(1-nbdy:idm+nbdy,1-nbdy:jdm+nbdy,kdm) :: &
        mskv,msku
   integer, dimension(1-nbdy:idm+nbdy,1-nbdy:jdm+nbdy) :: &
@@ -206,9 +218,45 @@ module mod_difest
   character(len=16) :: langmuir_mixing_opt, langmuir_entrainment_opt
 
   public :: OBLdepth, inivar_difest, init_difest, difest_isobml, &
-            difest_lateral_hybrid, difest_vertical_hybrid, hOBL
+            difest_lateral_hybrid, difest_vertical_hybrid, hOBL, &
+            use_mle_kpp, mle_ab, mle_hml, mle_hbl, mle_svbf
 
 contains
+
+  pure real function mle_mu(sgm)
+    ! Submesoscale structure function mu(sigma) = (1 - q)*(1 + 5/21*q),
+    ! q = (1 - 2*sigma)**2, for 0 < sigma < 1, and zero otherwise.
+    real, intent(in) :: sgm
+    real :: q
+    if (sgm <= 0. .or. sgm >= 1.) then
+      mle_mu = 0.
+    else
+      q = (1. - 2.*sgm)**2
+      mle_mu = (1. - q)*(1. + 5./21.*q)
+    end if
+  end function mle_mu
+
+  pure real function mle_mu_int(sgm)
+    ! Integral of mu from 0 to min(sigma, 1). Equals 44/63 for sigma >= 1.
+    real, intent(in) :: sgm
+    real :: t
+    t = 1. - 2.*min(1., max(0., sgm))
+    mle_mu_int = .5*( (1. - t) + (5./21. - 1.)/3.*(1. - t**3) &
+                    - 5./21./5.*(1. - t**5))
+  end function mle_mu_int
+
+  pure real function mle_dbflx(d, ab, hml, hbl)
+    ! Stabilizing buoyancy flux [m2 s-3] that costs the same energy, when mixed
+    ! over the depth d [m], as the submesoscale buoyancy flux ab*(mu - mu_hat)
+    ! does above d: 2*Q(d)/d, with Q(d) the integral of the flux above d.
+    real, intent(in) :: d, ab, hml, hbl
+    real :: sbl, sd
+    mle_dbflx = 0.
+    if (ab <= 0. .or. hml <= 0. .or. hbl <= 0. .or. d <= 0.) return
+    sbl = min(1., hbl/hml)
+    sd = min(d/hml, sbl)
+    mle_dbflx = 2.*ab*hml*(mle_mu_int(sd) - .5*mle_mu(sbl)*sd*sd/sbl)/d
+  end function mle_dbflx
 
   subroutine inivar_difest()
 
@@ -223,6 +271,10 @@ contains
     vp(:,:,:) = spval
     OBLdepth(:,:) = spval
     hOBL(:,:) = hOBL_static
+    mle_ab(:,:) = 0.
+    mle_hml(:,:) = 0.
+    mle_hbl(:,:) = 0.
+    mle_svbf(:,:) = 0.
 
   end subroutine inivar_difest
 
@@ -929,7 +981,7 @@ contains
     real, dimension(kdm) :: deltaRho         ! delta Rho [kg/m3] in numerator of Bulk Ri number
     real, dimension(kdm+1,2) :: nonLocalTrans  ! Non-local transport for heat/salt at interfaces [nondim]
     real :: surf_layer_ext, surfFricVel
-    real :: surfBuoyFlux
+    real :: surfBuoyFlux, dbmle
     real :: delH, bvfbot, dps
     real :: dh, hcorr
     real :: Uk, Vk
@@ -1072,6 +1124,12 @@ contains
 
             surfBuoyFlux2(k) = ( buoyfl(i,j,k+1) &
                  - buoyfl(i,j,1  ))
+            ! Submesoscale buoyancy flux, for the boundary layer depth
+            ! -cellHeight(k) assumed by CVMix for w_s(k).
+            if (use_mle_kpp) &
+              surfBuoyFlux2(k) = surfBuoyFlux2(k) &
+                   + mle_dbflx(-cellHeight(k), mle_ab(i,j), &
+                               mle_hml(i,j), mle_hbl(i,j))
 
           end do  ! k
 
@@ -1342,6 +1400,21 @@ contains
           ! Buoyancy flux acting on the OBL
           surfBuoyFlux = buoyfl(i,j,kOBL+1) - buoyfl(i,j,1  )
 
+          ! Submesoscale buoyancy flux at the final boundary layer depth. It
+          ! changes the diffusivities only; the convective velocity below is
+          ! computed from the surface flux alone.
+          dbmle = 0.
+          if (use_mle_kpp) then
+            dbmle = mle_dbflx(OBLdepth(i,j), mle_ab(i,j), &
+                              mle_hml(i,j), mle_hbl(i,j))
+            if (mle_hml(i,j) > 0.) then
+              q = min(1., max(0., mle_hbl(i,j))/mle_hml(i,j))
+              mle_svbf(i,j) = mle_ab(i,j)*(mle_mu_int(q) - .5*q*mle_mu(q))
+            else
+              mle_svbf(i,j) = 0.
+            end if
+          end if
+
           ! Compute KPP using CVMix
           call CVMix_coeffs_kpp(&
                Kv_kpp(:),                         &  ! (inout) Total viscosity [m2 s-1]
@@ -1357,7 +1430,7 @@ contains
                nonLocalTrans(:,1),                &  ! (out) Non-local heat transport [nondim]
                nonLocalTrans(:,2),                &  ! (out) Non-local salt transport [nondim]
                surfFricVel,                       &  ! (in)  Turbulent friction  velocity at surface [m s-1]
-               surfBuoyFlux,                      &  ! (in) Buoyancy flux at surface [m2 s-3]
+               surfBuoyFlux + dbmle,              &  ! (in) Buoyancy flux at surface [m2 s-3]
                kk,                                &  ! (in) Number of levels to compute coeffs for
                kk,                                &  ! (in) Number of levels in array shape
                lamult(i,j),                       &  ! (in) Langmuir enhancement factor []
