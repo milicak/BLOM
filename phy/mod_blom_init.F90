@@ -52,6 +52,7 @@ module mod_blom_init
   use mod_cppm,            only: init_cppm
   use mod_inigeo,          only: inigeo
   use mod_iniphy,          only: iniphy
+  use mod_pvtopo,          only: init_pvtopo
   use mod_restart,         only: restart_read
   use mod_ifdefs,          only: use_TRC, use_TKE
   use mod_tracers_update,  only: initrc
@@ -130,6 +131,7 @@ contains
     ! --------------------------------------------------------------------------
 
     call iniphy
+    call init_pvtopo
 
     ! --------------------------------------------------------------------------
     ! Initialize CPPM.

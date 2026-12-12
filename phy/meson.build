@@ -40,6 +40,7 @@ sources += files(
 'mod_inivar.F90',
 'mod_intp1d.F90',
 'mod_momtum.F90',
+'mod_pvtopo.F90',
 'mod_mxlayr.F90',
 'mod_nctools.F90',
 'mod_ndiff.F90',

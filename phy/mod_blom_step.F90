@@ -36,6 +36,7 @@ module mod_blom_step
   use mod_advect,          only: advect
   use mod_pbcor,           only: pbcor1, pbcor2
   use mod_pgforc,          only: pgforc
+  use mod_pvtopo,          only: pvtopo_tend, pvtopo_difint
   use mod_momtum,          only: momtum
   use mod_mxlayr,          only: mxlayr
   use mod_barotp,          only: barotp
@@ -143,6 +144,8 @@ contains
       call difest_lateral_hybrid(m,n,mm,nn,k1m,k1n)
       call timer_stop('blom_step','difest_lateral_hybrid')
     end if
+    ! Eddy scales, 3-D topographic wave GM/Redi suppression, and optional pvt_gmoff
+    call pvtopo_difint(mm)
     call eddtra(m,n,mm,nn,k1m,k1n)
     call timer_stop('blom_step','eddtra')
     call advect(m,n,mm,nn,k1m,k1n)
@@ -166,6 +169,7 @@ contains
     call pgforc(m,n,mm,nn,k1m,k1n)
     call timer_stop('blom_step','pgforc')
 
+    call pvtopo_tend(m,n,mm,nn,k1m,k1n)
     call momtum(m,n,mm,nn,k1m,k1n)
     call timer_stop('blom_step','momtum')
 

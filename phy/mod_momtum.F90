@@ -46,6 +46,7 @@ module mod_momtum
                            uflux2, vflux2, uflux3, vflux3, &
                            util1, util2, umax, vmax
   use mod_checksum,  only: csdiag, chksum
+  use mod_pvtopo,    only: pvt_fu, pvt_fv
 
   implicit none
   private
@@ -971,7 +972,7 @@ contains
 
             u(i,j,kn) = u(i,j,kn) &
                  +delt1*(-scuxi(i,j)*(-pgf+stress(i,j)+(ke(i,j)-ke(i-1,j))) &
-                 +cau(i,j)-ubrhs(i,j)+botstr &
+                 +cau(i,j)-ubrhs(i,j)+botstr+pvt_fu(i,j,k) &
                  -(uflux1(i,j)-uflux1(i-1,j) &
                   +uflux3(i,j)-uflux2(i  ,j)) &
                  /(scu2(i,j)*max(dpu(i,j,km),onemm)))
@@ -1134,7 +1135,7 @@ contains
 
             v(i,j,kn) = v(i,j,kn) &
                  +delt1*(-scvyi(i,j)*(-pgf+stress(i,j)+(ke(i,j)-ke(i,j-1))) &
-                 +cav(i,j)-vbrhs(i,j)+botstr &
+                 +cav(i,j)-vbrhs(i,j)+botstr+pvt_fv(i,j,k) &
                  -(vflux1(i,j)-vflux1(i,j-1) &
                   +vflux3(i,j)-vflux2(i,j  )) &
                  /(scv2(i,j)*max(dpv(i,j,km),onemm)))

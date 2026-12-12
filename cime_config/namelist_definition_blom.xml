@@ -10908,4 +10908,150 @@
     </values>
   </entry>
 
+  <!-- ========================= -->
+  <!-- namelist group: pvtopo    -->
+  <!-- ========================= -->
+
+  <entry id="pvt_on">
+    <type>logical</type>
+    <category>pvtopo</category>
+    <group>pvtopo</group>
+    <values>
+      <value>.false.</value>
+    </values>
+    <desc>Master switch for 3-D topographic eddy-momentum and Rossby-wave GM/Redi suppression parameterization</desc>
+  </entry>
+
+  <entry id="pvt_gmsupp">
+    <type>logical</type>
+    <category>pvtopo</category>
+    <group>pvtopo</group>
+    <values>
+      <value>.true.</value>
+    </values>
+    <desc>If .true. (with pvt_on), apply 3-D topographic Rossby-wave suppression 1/(1 + r_k^2) to difint (GM) and difiso (Redi)</desc>
+  </entry>
+
+  <entry id="pvt_gmoff">
+    <type>logical</type>
+    <category>pvtopo</category>
+    <group>pvtopo</group>
+    <values>
+      <value>.false.</value>
+    </values>
+    <desc>If .true., zero difint and difiso everywhere (diagnostic ablation switch)</desc>
+  </entry>
+
+  <entry id="pvt_topo">
+    <type>char</type>
+    <category>pvtopo</category>
+    <group>pvtopo</group>
+    <valid_values>heff,resolved</valid_values>
+    <values>
+      <value>heff</value>
+    </values>
+    <desc>Topographic gradient source: heff (sub-grid NetCDF pvt_file) or resolved (model-grid fallback)</desc>
+  </entry>
+
+  <entry id="pvt_file">
+    <type>char</type>
+    <category>pvtopo</category>
+    <group>pvtopo</group>
+    <values>
+      <value>unset</value>
+    </values>
+    <desc>Path to precomputed sub-grid topography NetCDF file containing glnh_u, glnh_v, and betat_sgs</desc>
+  </entry>
+
+  <entry id="pvt_cl">
+    <type>real</type>
+    <category>pvtopo</category>
+    <group>pvtopo</group>
+    <values>
+      <value>3.0</value>
+    </values>
+    <desc>Target velocity scaling constant c_L (strict Rhines cap |u*_bar| &lt;= 2*c_L*u_e)</desc>
+  </entry>
+
+  <entry id="pvt_cnu">
+    <type>real</type>
+    <category>pvtopo</category>
+    <group>pvtopo</group>
+    <values>
+      <value>0.25</value>
+    </values>
+    <desc>Lateral eddy viscosity efficiency c_nu in nu = w_scale*min(nu_max, nu_cfl, c_nu*u_e*l_mix)</desc>
+  </entry>
+
+  <entry id="pvt_numax">
+    <type>real</type>
+    <category>pvtopo</category>
+    <group>pvtopo</group>
+    <values>
+      <value>1000.</value>
+    </values>
+    <desc>Upper cap on lateral eddy viscosity nu (m^2/s)</desc>
+  </entry>
+
+  <entry id="pvt_ceke">
+    <type>real</type>
+    <category>pvtopo</category>
+    <group>pvtopo</group>
+    <values>
+      <value>1.0</value>
+    </values>
+    <desc>Diagnostic eddy velocity scaling c_e in u_e = c_e*sig_bar*L_d</desc>
+  </entry>
+
+  <entry id="pvt_epsbs">
+    <type>real</type>
+    <category>pvtopo</category>
+    <group>pvtopo</group>
+    <values>
+      <value>1.0</value>
+    </values>
+    <desc>Face-level baroclinic energy-cap fraction eps_bs (set &lt;= 0 to disable cap)</desc>
+  </entry>
+
+  <entry id="pvt_c1">
+    <type>real</type>
+    <category>pvtopo</category>
+    <group>pvtopo</group>
+    <values>
+      <value>1.0</value>
+    </values>
+    <desc>Weight for Term 1 (down-gradient viscous momentum flux)</desc>
+  </entry>
+
+  <entry id="pvt_c2">
+    <type>real</type>
+    <category>pvtopo</category>
+    <group>pvtopo</group>
+    <values>
+      <value>1.0</value>
+    </values>
+    <desc>Weight for Term 2 (topographic target momentum flux)</desc>
+  </entry>
+
+  <entry id="pvt_align">
+    <type>integer</type>
+    <category>pvtopo</category>
+    <group>pvtopo</group>
+    <valid_values>0,1</valid_values>
+    <values>
+      <value>1</value>
+    </values>
+    <desc>Target orientation mode: 1 = front-aligned cos(theta) (default), 0 = pure prograde</desc>
+  </entry>
+
+  <entry id="pvt_wfrq">
+    <type>real</type>
+    <category>pvtopo</category>
+    <group>pvtopo</group>
+    <values>
+      <value>0.</value>
+    </values>
+    <desc>Standalone pvtopo.nc diagnostic dump interval in days (0 = disabled, recommended for global runs)</desc>
+  </entry>
+
 </entry_id_pg>

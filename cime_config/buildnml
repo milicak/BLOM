@@ -373,6 +373,7 @@ def buildnml(case, caseroot, compname):
                 'stream_dust', 'nuopc_woa']
 
         groups.append('cwmod')
+        groups.append('pvtopo')
 
         if case.get_value("BLOM_VCOORD") != "isopyc_bulkml":
             groups.append('vcoord')
